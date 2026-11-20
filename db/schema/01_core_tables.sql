@@ -43,7 +43,7 @@ CREATE TABLE USER_ACCOUNTS (
     person_id BIGINT NOT NULL UNIQUE REFERENCES PEOPLE(person_id) ON DELETE CASCADE,
     password_hash TEXT NOT NULL,
     system_role VARCHAR(10) NOT NULL DEFAULT 'user' 
-        CHECK (system_role IN ('admin', 'user')),
+        CHECK (system_role IN ('admin', 'chair', 'user')),
     account_status VARCHAR(20) NOT NULL DEFAULT 'active' 
         CHECK (account_status IN ('active', 'suspended', 'pending')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

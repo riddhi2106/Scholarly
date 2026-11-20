@@ -15,6 +15,9 @@ export async function GET(
     const confRes = await query(
       `SELECT 
         c.*,
+        (c.status = 'open'
+          AND CURRENT_TIMESTAMP >= c.submission_open_at
+          AND CURRENT_TIMESTAMP <= c.submission_close_at) AS is_submission_open,
         COUNT(p.paper_id)::INT AS total_submissions
        FROM CONFERENCES c
        LEFT JOIN PAPERS p ON c.conference_id = p.conference_id

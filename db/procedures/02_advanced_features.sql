@@ -29,19 +29,27 @@ DECLARE
     v_close TIMESTAMPTZ;
     v_status VARCHAR(20);
 BEGIN
-    SELECT submission_open_at, submission_close_at, status 
+    SELECT submission_open_at, submission_close_at, status
     INTO v_open, v_close, v_status
     FROM CONFERENCES
-    WHERE conference_id = NEW.conference_id;
+    WHERE conference_id = NEW.conference_id
+    FOR SHARE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Cannot submit paper: Conference % does not exist', NEW.conference_id;
+    END IF;
 
     IF v_status <> 'open' THEN
         RAISE EXCEPTION 'Cannot submit paper: Conference % is currently in % status, not open', 
             NEW.conference_id, v_status;
     END IF;
 
-    IF NOW() < v_open OR NOW() > v_close THEN
-        RAISE EXCEPTION 'Cannot submit paper: Current timestamp (%) is outside the submission window (% to %)',
-            NOW(), v_open, v_close;
+    IF CURRENT_TIMESTAMP < v_open THEN
+        RAISE EXCEPTION 'Cannot submit paper: The submission window opens at %', v_open;
+    END IF;
+
+    IF CURRENT_TIMESTAMP > v_close THEN
+        RAISE EXCEPTION 'Cannot submit paper: The submission deadline passed at %', v_close;
     END IF;
 
     RETURN NEW;

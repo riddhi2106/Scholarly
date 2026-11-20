@@ -17,6 +17,9 @@ async function getHomePageData() {
         c.submission_close_at,
         c.review_deadline,
         c.status,
+        (c.status = 'open'
+          AND CURRENT_TIMESTAMP >= c.submission_open_at
+          AND CURRENT_TIMESTAMP <= c.submission_close_at) AS is_submission_open,
         COUNT(p.paper_id)::INT AS submissions_count
       FROM CONFERENCES c
       LEFT JOIN PAPERS p ON c.conference_id = p.conference_id
@@ -63,7 +66,7 @@ export default async function HomePage() {
   const { conferences, papers } = await getHomePageData();
 
   // Find the featured open conference, or fallback to the first one
-  const featuredConf = conferences.find((c) => c.status === 'open') || conferences[0];
+  const featuredConf = conferences.find((c) => c.is_submission_open) || conferences[0];
 
   const featuredDeadline = featuredConf?.submission_close_at
     ? new Date(featuredConf.submission_close_at).toLocaleDateString('en-US', {
@@ -99,7 +102,9 @@ export default async function HomePage() {
             <div className="lg:col-span-7 space-y-4">
               <div>
                 <span className="inline-block bg-[#0f3b73] text-white text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1">
-                  FEATURED CALL FOR PAPERS · OPEN SUBMISSIONS
+                  {featuredConf.is_submission_open
+                    ? 'FEATURED CALL FOR PAPERS · OPEN SUBMISSIONS'
+                    : 'FEATURED CONFERENCE · SUBMISSIONS CLOSED'}
                 </span>
               </div>
 
@@ -118,13 +123,19 @@ export default async function HomePage() {
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Link
-                  href={`/conferences/${featuredConf.conference_id}/submit`}
-                  className="bg-[#c8102e] hover:bg-[#a50d26] text-white text-xs font-bold uppercase tracking-wider px-5 py-2.5 transition flex items-center space-x-1.5 shadow-xs"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Submit Paper</span>
-                </Link>
+                {featuredConf.is_submission_open ? (
+                  <Link
+                    href={`/conferences/${featuredConf.conference_id}/submit`}
+                    className="bg-[#c8102e] hover:bg-[#a50d26] text-white text-xs font-bold uppercase tracking-wider px-5 py-2.5 transition flex items-center space-x-1.5 shadow-xs"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Submit Paper</span>
+                  </Link>
+                ) : (
+                  <span className="bg-gray-200 text-gray-600 text-xs font-bold uppercase tracking-wider px-5 py-2.5 border border-gray-300">
+                    Submissions Closed
+                  </span>
+                )}
                 <Link
                   href={`/conferences/${featuredConf.conference_id}`}
                   className="bg-black hover:bg-gray-800 text-white text-xs font-bold uppercase tracking-wider px-4 py-2.5 transition flex items-center space-x-1"
@@ -180,7 +191,7 @@ export default async function HomePage() {
       {/* Conferences List */}
       <div className="divide-y divide-gray-200 border-b border-gray-200 mb-16">
         {conferences.map((conf) => {
-          const isOpen = conf.status === 'open';
+          const isOpen = Boolean(conf.is_submission_open);
           const deadline = conf.submission_close_at 
             ? new Date(conf.submission_close_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
             : 'TBA';

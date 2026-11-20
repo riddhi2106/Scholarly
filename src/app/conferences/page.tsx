@@ -131,7 +131,12 @@ export default function ConferencesPage() {
       ) : (
         <div className="divide-y divide-gray-200 border-b border-gray-200">
           {conferences.map((conf) => {
-            const isOpen = conf.status === 'open';
+            const isOpen = Boolean(conf.is_submission_open);
+            const statusLabel = isOpen
+              ? 'OPEN'
+              : conf.status === 'open' && new Date(conf.submission_close_at) < new Date()
+                ? 'DEADLINE PASSED'
+                : conf.status.replace('_', ' ').toUpperCase();
             const closeDate = conf.submission_close_at
               ? new Date(conf.submission_close_at).toLocaleDateString('en-US', {
                   month: 'short',
@@ -147,7 +152,7 @@ export default function ConferencesPage() {
                     <span className={`px-2 py-0.5 uppercase tracking-wider text-[10px] font-bold ${
                       isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'
                     }`}>
-                      {conf.status.replace('_', ' ').toUpperCase()}
+                      {statusLabel}
                     </span>
                     <span className="text-gray-400">•</span>
                     <span className="font-bold text-[#005a9c]">{conf.acronym} {conf.year}</span>

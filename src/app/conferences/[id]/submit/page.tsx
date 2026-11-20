@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Trash2, Send, AlertCircle, CheckCircle, Tag, Users, FileText, ChevronLeft } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Send, AlertCircle, CheckCircle, Tag, Users, FileText, ChevronLeft, Upload } from 'lucide-react';
 
 function SubmitPaperContent() {
   const params = useParams();
@@ -17,6 +17,7 @@ function SubmitPaperContent() {
   const [title, setTitle] = useState('');
   const [abstract, setAbstract] = useState('');
   const [coAuthors, setCoAuthors] = useState<{ fullName: string; email: string }[]>([]);
+  const [manuscript, setManuscript] = useState<File | null>(null);
 
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -77,23 +78,34 @@ function SubmitPaperContent() {
     e.preventDefault();
     setError('');
 
+    if (!conference?.is_submission_open) {
+      setError('This conference is no longer accepting submissions.');
+      return;
+    }
+
     if (selectedTopics.length === 0) {
       setError('Please select at least one research topic for your submission.');
       return;
     }
 
+    if (!manuscript) {
+      setError('Please attach the manuscript file before submitting.');
+      return;
+    }
+
     setSubmitting(true);
     try {
+      const formData = new FormData();
+      formData.append('conferenceId', String(Number(conferenceId)));
+      formData.append('title', title);
+      formData.append('abstract', abstract);
+      formData.append('topicIds', JSON.stringify(selectedTopics));
+      formData.append('coAuthors', JSON.stringify(coAuthors));
+      formData.append('file', manuscript);
+
       const res = await fetch('/api/papers', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          conferenceId: Number(conferenceId),
-          title,
-          abstract,
-          topicIds: selectedTopics,
-          coAuthors,
-        }),
+        body: formData,
       });
 
       const data = await res.json();
@@ -152,6 +164,7 @@ function SubmitPaperContent() {
           </div>
         )}
 
+        {conference?.is_submission_open ? (
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Paper Title */}
           <div>
@@ -208,6 +221,23 @@ function SubmitPaperContent() {
                 );
               })}
             </div>
+          </div>
+
+          {/* Manuscript upload */}
+          <div className="border border-dashed border-gray-400 bg-gray-50 p-4">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-800 mb-2 flex items-center gap-1.5">
+              <Upload className="h-3.5 w-3.5" />
+              <span>Manuscript File *</span>
+            </label>
+            <input
+              type="file"
+              required
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={(e) => setManuscript(e.target.files?.[0] || null)}
+              className="block w-full text-xs text-gray-700 file:mr-3 file:border-0 file:bg-black file:px-3 file:py-2 file:text-xs file:font-bold file:uppercase file:text-white hover:file:bg-gray-800"
+            />
+            <p className="mt-2 text-[11px] text-gray-500">PDF, DOC, or DOCX · maximum 15 MB · stored with a SHA-256 integrity hash.</p>
+            {manuscript && <p className="mt-1 text-xs font-semibold text-emerald-700">Attached: {manuscript.name}</p>}
           </div>
 
           {/* Authors List */}
@@ -293,6 +323,16 @@ function SubmitPaperContent() {
             </button>
           </div>
         </form>
+        ) : (
+          <div className="p-5 bg-red-50 border border-red-200 text-red-800 text-sm">
+            <p className="font-bold">Submissions are closed for this conference.</p>
+            <p className="mt-1 text-xs leading-relaxed">
+              The final deadline was {conference?.submission_close_at
+                ? new Date(conference.submission_close_at).toLocaleString()
+                : 'not available'}.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

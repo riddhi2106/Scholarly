@@ -37,14 +37,19 @@ db/
     06_vector_embeddings.sql    pgvector embedding tables + HNSW indexes
     08_review_tables.sql        6 review tables: expertise, COI, assignments,
                                 reviews, decisions, audit
+    09_application_extensions.sql reviewer applications and protected manuscript metadata
   procedures/
     02_advanced_features.sql    submission triggers, sp_submit_paper, author view
     09_review_features.sql      COI detection, assignment procedure, workload
                                 enforcement, double-blind views, audit triggers
   seeds/
     03_seed_data.sql            small hand-written demonstration dataset
+    11_app_demo_data.sql        extended web-app fixture: 60 papers and timeline states
     07_vector_seed_and_test.sql embedding seed and similarity test
     10_review_seed_data.sql     200 papers / 50 reviewers synthetic dataset
+    15_riddhi_reviewer_assignments.sql  Riddhi reviewer dashboard fixture
+    16_assign_paper1_to_sanjay.sql      Assign paper 1 to Sanjay
+    17_chair_reviewer_matching_fixture.sql chair account, onboarding fixture, and 120 extra matched papers
   queries/
     05_demonstration_queries.sql  core platform queries
     11_review_analytics.sql       disagreement, bias, coverage, audit analytics
@@ -166,6 +171,8 @@ createdb scholarly
 psql -d scholarly -f db/schema/01_core_tables.sql
 psql -d scholarly -f db/procedures/02_advanced_features.sql
 psql -d scholarly -f db/seeds/03_seed_data.sql
+psql -d scholarly -f db/seeds/11_app_demo_data.sql
+psql -d scholarly -f db/tests/14_submission_deadline_test.sql
 
 # 3. Core platform queries and constraint tests
 psql -d scholarly -f db/queries/05_demonstration_queries.sql
@@ -177,8 +184,12 @@ psql -d scholarly -f db/seeds/07_vector_seed_and_test.sql
 
 # 5. Review pipeline: schema, logic, synthetic dataset
 psql -d scholarly -f db/schema/08_review_tables.sql
+psql -d scholarly -f db/schema/09_application_extensions.sql
 psql -d scholarly -f db/procedures/09_review_features.sql
 psql -d scholarly -f db/seeds/10_review_seed_data.sql
+psql -d scholarly -f db/seeds/15_riddhi_reviewer_assignments.sql
+psql -d scholarly -f db/seeds/16_assign_paper1_to_sanjay.sql
+psql -d scholarly -f db/seeds/17_chair_reviewer_matching_fixture.sql
 
 # 6. Review pipeline analytics and tests
 psql -d scholarly -f db/queries/11_review_analytics.sql
@@ -217,7 +228,10 @@ npm run dev
 The app runs at http://localhost:3000.
 
 Seeded accounts all use the password `Password123!`. For example
-`alice@mit.edu` (admin) or `bob@stanford.edu` (user).
+`alice@mit.edu` (admin), `chair@scholarly.org` (chair), or
+`bob@stanford.edu` (user). Reviewer applicants are not eligible for automatic
+assignment until a chair approves their application and enrolls them in a
+conference.
 
 ---
 

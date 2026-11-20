@@ -65,11 +65,14 @@ export async function POST(request: Request) {
       role: user.system_role,
     };
 
+    const redirectTo = user.system_role === 'chair' ? '/chair' : '/dashboard';
+
     const token = signToken(session);
 
     const response = NextResponse.json({
       success: true,
       user: session,
+      redirectTo,
       message: 'Logged in successfully.',
     });
 

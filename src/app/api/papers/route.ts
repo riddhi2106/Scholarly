@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { query, getClient } from '@/lib/db';
 import { getSession } from '@/lib/auth';
+import { createHash, randomUUID } from 'crypto';
+import { mkdir, unlink, writeFile } from 'fs/promises';
+import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +46,11 @@ export async function GET(request: Request) {
             'author_order', pa.author_order,
             'is_corresponding', pa.is_corresponding
           )) FILTER (WHERE pe.person_id IS NOT NULL), '[]'::json
-        ) AS authors
+        ) AS authors,
+        (
+          SELECT jsonb_build_object('file_id', pf.file_id, 'file_name', pf.original_file_name, 'file_size_bytes', pf.file_size_bytes, 'uploaded_at', pf.uploaded_at)
+          FROM PAPER_FILES pf WHERE pf.paper_id = p.paper_id
+        ) AS manuscript
       FROM PAPERS p
       JOIN CONFERENCES c ON p.conference_id = c.conference_id
       JOIN PEOPLE creator ON p.created_by_person_id = creator.person_id
@@ -84,7 +91,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 });
     }
 
-    const body = await request.json();
+    let body: any;
+    let manuscript: File | null = null;
+    if ((request.headers.get('content-type') || '').includes('multipart/form-data')) {
+      const form = await request.formData();
+      body = {
+        conferenceId: Number(form.get('conferenceId')),
+        title: String(form.get('title') || ''),
+        abstract: String(form.get('abstract') || ''),
+        topicIds: JSON.parse(String(form.get('topicIds') || '[]')),
+        coAuthors: JSON.parse(String(form.get('coAuthors') || '[]')),
+      };
+      const candidate = form.get('file');
+      if (candidate instanceof File && candidate.size > 0) manuscript = candidate;
+    } else {
+      body = await request.json();
+    }
     const { conferenceId, title, abstract, coAuthors, topicIds } = body;
 
     if (!conferenceId || !title || !abstract) {
@@ -101,13 +123,37 @@ export async function POST(request: Request) {
       );
     }
 
+    if (manuscript) {
+      const allowedTypes = new Set([
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ]);
+      const extension = path.extname(manuscript.name).toLowerCase();
+      if (!allowedTypes.has(manuscript.type) || !['.pdf', '.doc', '.docx'].includes(extension)) {
+        return NextResponse.json({ error: 'Manuscript must be a PDF, DOC, or DOCX file.' }, { status: 400 });
+      }
+      if (manuscript.size > 15 * 1024 * 1024) {
+        return NextResponse.json({ error: 'Manuscript must be 15 MB or smaller.' }, { status: 400 });
+      }
+    }
+
     const client = await getClient();
     try {
       await client.query('BEGIN');
 
       // 1. Verify conference is open
       const confCheck = await client.query(
-        'SELECT status, submission_open_at, submission_close_at FROM CONFERENCES WHERE conference_id = $1',
+        `SELECT
+           status,
+           submission_open_at,
+           submission_close_at,
+           (status = 'open'
+             AND CURRENT_TIMESTAMP >= submission_open_at
+             AND CURRENT_TIMESTAMP <= submission_close_at) AS is_submission_open
+         FROM CONFERENCES
+         WHERE conference_id = $1
+         FOR SHARE`,
         [conferenceId]
       );
 
@@ -116,9 +162,13 @@ export async function POST(request: Request) {
       }
 
       const conf = confCheck.rows[0];
-      const now = new Date();
-      if (conf.status !== 'open' || now < new Date(conf.submission_open_at) || now > new Date(conf.submission_close_at)) {
-        throw new Error('Conference submission window is closed.');
+      if (!conf.is_submission_open) {
+        if (new Date(conf.submission_close_at) < new Date()) {
+          throw new Error(
+            `The submission deadline passed on ${new Date(conf.submission_close_at).toLocaleString()}.`
+          );
+        }
+        throw new Error('Conference submissions are not currently open.');
       }
 
       // 2. Insert into PAPERS
@@ -205,9 +255,30 @@ export async function POST(request: Request) {
 
       await client.query('COMMIT');
 
+      if (manuscript) {
+        const storageKey = `${newPaperId}/${randomUUID()}${path.extname(manuscript.name).toLowerCase()}`;
+        const uploadRoot = process.env.SCHOLARLY_UPLOAD_DIR || path.join(process.cwd(), 'storage', 'papers');
+        const absolutePath = path.join(uploadRoot, storageKey);
+        const bytes = Buffer.from(await manuscript.arrayBuffer());
+        await mkdir(path.dirname(absolutePath), { recursive: true });
+        await writeFile(absolutePath, bytes, { flag: 'wx' });
+        try {
+          await query(
+            `INSERT INTO PAPER_FILES
+              (paper_id, uploaded_by_person_id, storage_key, original_file_name, mime_type, file_size_bytes, content_hash)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [newPaperId, session.personId, storageKey, manuscript.name, manuscript.type, bytes.length, createHash('sha256').update(bytes).digest('hex')]
+          );
+        } catch (fileMetadataError) {
+          await unlink(absolutePath).catch(() => undefined);
+          throw fileMetadataError;
+        }
+      }
+
       return NextResponse.json({
         success: true,
         paperId: newPaperId,
+        manuscriptUploaded: Boolean(manuscript),
         message: 'Paper successfully submitted!',
       });
     } catch (txError: any) {

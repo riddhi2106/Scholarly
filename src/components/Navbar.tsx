@@ -88,22 +88,22 @@ export default function Navbar() {
                 {session ? (
                   <div className="flex items-center space-x-2 text-xs">
                     <Link
-                      href="/reviewer"
+                      href={session.role === 'chair' || session.role === 'admin' ? '/chair' : '/reviewer'}
                       className="hidden sm:flex items-center font-semibold text-gray-700 hover:text-[#c8102e] transition px-2 py-1 border border-gray-200 rounded-sm bg-gray-50"
                       title="Review assignments"
                     >
-                      Reviewer
+                      {session.role === 'chair' || session.role === 'admin' ? 'Chair Desk' : 'Reviewer'}
                     </Link>
                     <Link
-                      href="/dashboard"
+                      href={session.role === 'chair' ? '/chair' : '/dashboard'}
                       className="flex items-center space-x-1.5 font-semibold text-gray-900 hover:text-[#c8102e] transition px-2 py-1 border border-gray-200 rounded-sm bg-gray-50"
                     >
                       <User className="h-3.5 w-3.5 text-gray-600" />
                       <span className="hidden md:inline">{session.fullName}</span>
                       <span className="md:hidden">Dashboard</span>
-                      {session.role === 'admin' && (
+                      {(session.role === 'admin' || session.role === 'chair') && (
                         <span className="text-[9px] bg-red-100 text-[#c8102e] font-bold px-1 rounded">
-                          ADMIN
+                          {session.role.toUpperCase()}
                         </span>
                       )}
                     </Link>

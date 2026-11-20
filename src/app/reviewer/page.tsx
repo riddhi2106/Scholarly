@@ -11,6 +11,8 @@ import {
   AlertCircle,
   Users,
   Send,
+  UserRound,
+  Save,
 } from 'lucide-react';
 
 const RECOMMENDATIONS = [
@@ -33,6 +35,16 @@ export default function ReviewerDashboardPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [profile, setProfile] = useState<any>(null);
+  const [topics, setTopics] = useState<any[]>([]);
+  const [profileForm, setProfileForm] = useState({
+    bio: '',
+    researchKeywords: '',
+    credentialSummary: '',
+    orcid: '',
+    yearsExperience: '',
+    expertiseTopicIds: [] as number[],
+  });
 
   const [form, setForm] = useState({
     overallScore: 6,
@@ -52,15 +64,54 @@ export default function ReviewerDashboardPage() {
       }
       setSession(authData.user);
 
-      const res = await fetch('/api/assignments');
-      const data = await res.json();
+      const [assignmentRes, profileRes, topicsRes] = await Promise.all([
+        fetch('/api/assignments'),
+        fetch('/api/reviewer/profile'),
+        fetch('/api/topics'),
+      ]);
+      const data = await assignmentRes.json();
+      const profileData = await profileRes.json();
+      const topicsData = await topicsRes.json();
       setAssignments(data.assignments || []);
       setSummary(data.summary || { total: 0, pending: 0, completed: 0 });
+      setProfile(profileData.profile || null);
+      setTopics(topicsData.topics || []);
+      if (profileData.profile) {
+        setProfileForm((current) => ({
+          ...current,
+          bio: profileData.profile.bio || '',
+          researchKeywords: profileData.profile.research_keywords || '',
+          credentialSummary: profileData.profile.credential_summary || '',
+          orcid: profileData.profile.orcid || '',
+          yearsExperience: profileData.profile.years_experience ? String(profileData.profile.years_experience) : '',
+          expertiseTopicIds: (profileData.profile.expertise || []).map((topic: any) => Number(topic.topic_id)),
+        }));
+      }
     } catch (err) {
       console.error(err);
       setError('Could not load your review queue.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const saveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch('/api/reviewer/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileForm),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save reviewer profile.');
+      setMessage(data.message);
+      const refreshed = await fetch('/api/reviewer/profile');
+      setProfile((await refreshed.json()).profile);
+    } catch (err: any) {
+      setError(err.message);
     }
   };
 
@@ -132,6 +183,48 @@ export default function ReviewerDashboardPage() {
           </p>
         </div>
       </div>
+
+      {(!profile || profile.reviewer_status !== 'active') && (
+        <form onSubmit={saveProfile} className="border-2 border-black bg-white p-5 space-y-4">
+          <div className="flex items-start gap-3">
+            <UserRound className="h-5 w-5 text-[#c8102e] mt-0.5" />
+            <div>
+              <h2 className="font-serif font-bold text-xl text-black">Reviewer profile & expertise</h2>
+              <p className="text-xs text-gray-600 mt-1">Every reviewer is vetted before they enter the assignment pool. Tell the chair what you can credibly review.</p>
+            </div>
+          </div>
+          {profile?.application_status === 'pending' && <p className="text-xs border border-amber-300 bg-amber-50 text-amber-900 p-3">Your application is pending chair approval. You can keep refining your expertise below.</p>}
+          <div className="grid md:grid-cols-2 gap-4">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600">Research bio
+              <textarea required rows={4} value={profileForm.bio} onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })} className="mt-1 w-full border border-gray-300 p-2 text-sm normal-case font-normal" placeholder="Your research background and reviewing experience" />
+            </label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600">Credentials / evidence
+              <textarea required rows={4} value={profileForm.credentialSummary} onChange={(e) => setProfileForm({ ...profileForm, credentialSummary: e.target.value })} className="mt-1 w-full border border-gray-300 p-2 text-sm normal-case font-normal" placeholder="Degree, publications, institution, or reviewer history" />
+            </label>
+          </div>
+          <div className="grid md:grid-cols-3 gap-4">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600">Keywords
+              <input required value={profileForm.researchKeywords} onChange={(e) => setProfileForm({ ...profileForm, researchKeywords: e.target.value })} className="mt-1 w-full border border-gray-300 p-2 text-sm normal-case font-normal" placeholder="MVCC, indexing, vector search" />
+            </label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600">ORCID (optional)
+              <input value={profileForm.orcid} onChange={(e) => setProfileForm({ ...profileForm, orcid: e.target.value })} className="mt-1 w-full border border-gray-300 p-2 text-sm normal-case font-normal" placeholder="0000-0000-0000-0000" />
+            </label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600">Years of experience
+              <input type="number" min="0" max="80" value={profileForm.yearsExperience} onChange={(e) => setProfileForm({ ...profileForm, yearsExperience: e.target.value })} className="mt-1 w-full border border-gray-300 p-2 text-sm normal-case font-normal" />
+            </label>
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-gray-600 mb-2">Expertise topics *</p>
+            <div className="flex flex-wrap gap-2">
+              {topics.map((topic) => {
+                const selected = profileForm.expertiseTopicIds.includes(Number(topic.topic_id));
+                return <button type="button" key={topic.topic_id} onClick={() => setProfileForm({ ...profileForm, expertiseTopicIds: selected ? profileForm.expertiseTopicIds.filter((id) => id !== Number(topic.topic_id)) : [...profileForm.expertiseTopicIds, Number(topic.topic_id)] })} className={`px-2.5 py-1.5 text-xs border ${selected ? 'bg-black text-white border-black' : 'border-gray-300 hover:border-black'}`}>{topic.topic_name}</button>;
+              })}
+            </div>
+          </div>
+          <button type="submit" className="inline-flex items-center gap-2 bg-black text-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-gray-800"><Save className="h-3.5 w-3.5" />Save profile for chair review</button>
+        </form>
+      )}
 
       {/* Double-blind notice */}
       <div className="flex items-start gap-3 border border-gray-300 bg-gray-50 p-4">

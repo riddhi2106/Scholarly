@@ -29,7 +29,7 @@ export default function LoginPage() {
         throw new Error(data.error || 'Failed to login');
       }
 
-      router.push('/dashboard');
+      router.push(data.redirectTo || (data.user?.role === 'chair' ? '/chair' : '/dashboard'));
       router.refresh();
     } catch (err: any) {
       setError(err.message);
@@ -117,8 +117,9 @@ export default function LoginPage() {
 
       <div className="mt-4 p-3 bg-gray-50 border border-gray-200 text-[11px] text-gray-500">
         <strong className="text-gray-800 block mb-1">Demo Credentials:</strong>
-        <span className="block">Author: <code className="text-black font-semibold">riddhi@example.com</code> / <code className="text-black font-semibold">password123</code></span>
-        <span className="block">Admin: <code className="text-black font-semibold">admin@scholarly.org</code> / <code className="text-black font-semibold">admin123</code></span>
+        <span className="block">Author: <code className="text-black font-semibold">riddhi@pes.edu</code> / <code className="text-black font-semibold">Password123!</code></span>
+        <span className="block">Chair: <code className="text-black font-semibold">chair@scholarly.org</code> / <code className="text-black font-semibold">Password123!</code></span>
+        <span className="block">Admin: <code className="text-black font-semibold">alice@mit.edu</code> / <code className="text-black font-semibold">Password123!</code></span>
       </div>
     </div>
   );

@@ -38,7 +38,13 @@ function ConferenceDetailContent() {
   }
 
   const { conference, members } = data;
-  const isOpen = conference.status === 'open';
+  const isOpen = Boolean(conference.is_submission_open);
+  const deadlinePassed = !isOpen && new Date(conference.submission_close_at) < new Date();
+  const statusLabel = isOpen
+    ? 'OPEN'
+    : deadlinePassed
+      ? 'DEADLINE PASSED'
+      : conference.status.replace('_', ' ').toUpperCase();
 
   return (
     <div className="max-w-4xl mx-auto space-y-10 pb-16">
@@ -63,7 +69,7 @@ function ConferenceDetailContent() {
           <span className={`px-2 py-0.5 uppercase tracking-wider text-[10px] font-bold ${
             isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'
           }`}>
-            {conference.status.replace('_', ' ').toUpperCase()}
+            {statusLabel}
           </span>
         </div>
 
@@ -87,7 +93,7 @@ function ConferenceDetailContent() {
             </Link>
           ) : (
             <span className="bg-gray-100 text-gray-600 text-xs font-bold uppercase tracking-wider px-4 py-2.5 border border-gray-300">
-              Submissions Closed
+              {deadlinePassed ? 'Submission Deadline Passed' : 'Submissions Closed'}
             </span>
           )}
 

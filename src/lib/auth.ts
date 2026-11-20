@@ -10,7 +10,7 @@ export interface AuthSession {
   accountId: number;
   email: string;
   fullName: string;
-  role: 'admin' | 'user';
+  role: 'admin' | 'chair' | 'user';
 }
 
 /**

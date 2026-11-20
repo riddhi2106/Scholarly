@@ -22,6 +22,10 @@ export default function AuthorDashboardPage() {
         return;
       }
       setSession(authData.user);
+      if (authData.user.role === 'chair') {
+        router.replace('/chair');
+        return;
+      }
 
       const papersRes = await fetch('/api/papers');
       const papersData = await papersRes.json();
@@ -239,6 +243,15 @@ export default function AuthorDashboardPage() {
                       <span>
                         Submitted {new Date(paper.submitted_at).toLocaleDateString()}
                       </span>
+
+                      {paper.manuscript && (
+                        <a
+                          href={`/api/papers/${paper.paper_id}/file`}
+                          className="text-[#005a9c] hover:underline font-bold"
+                        >
+                          Download {paper.manuscript.file_name}
+                        </a>
+                      )}
 
                       {canWithdraw && (
                         <button

@@ -1,17 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { Lock, Mail, User, ArrowRight, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [applyAsReviewer, setApplyAsReviewer] = useState(false);
+  const [reviewerBio, setReviewerBio] = useState('');
+  const [researchKeywords, setResearchKeywords] = useState('');
+  const [credentialSummary, setCredentialSummary] = useState('');
+  const [orcid, setOrcid] = useState('');
+  const [yearsExperience, setYearsExperience] = useState('');
+  const [topics, setTopics] = useState<any[]>([]);
+  const [expertiseTopicIds, setExpertiseTopicIds] = useState<number[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/topics').then((res) => res.json()).then((data) => setTopics(data.topics || [])).catch(() => undefined);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +34,7 @@ export default function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, email, password }),
+        body: JSON.stringify({ fullName, email, password, applyAsReviewer, reviewerBio, researchKeywords, credentialSummary, orcid, yearsExperience, expertiseTopicIds }),
       });
 
       const data = await res.json();
@@ -74,6 +86,36 @@ export default function RegisterPage() {
               className="w-full pl-9 pr-3 py-2.5 text-sm bg-white border border-gray-400 text-black placeholder-gray-400 focus:outline-none focus:border-black"
             />
           </div>
+        </div>
+
+        <div className="border border-gray-300 bg-gray-50 p-4 space-y-3">
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" checked={applyAsReviewer} onChange={(e) => setApplyAsReviewer(e.target.checked)} className="mt-0.5 h-4 w-4" />
+            <span>
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-black"><ShieldCheck className="h-3.5 w-3.5" />Apply for reviewer status</span>
+              <span className="block text-[11px] text-gray-600 mt-1">Authors are approved automatically. Reviewer applications are vetted by a chair before they can receive papers.</span>
+            </span>
+          </label>
+          {applyAsReviewer && (
+            <div className="space-y-3 pt-2 border-t border-gray-200">
+              <textarea required rows={3} value={reviewerBio} onChange={(e) => setReviewerBio(e.target.value)} placeholder="Reviewer bio: research background and reviewing experience" className="w-full border border-gray-400 p-2.5 text-sm text-black" />
+              <textarea required rows={3} value={credentialSummary} onChange={(e) => setCredentialSummary(e.target.value)} placeholder="Credentials: degree, publications, institution, or other evidence" className="w-full border border-gray-400 p-2.5 text-sm text-black" />
+              <div className="grid grid-cols-2 gap-3">
+                <input required value={researchKeywords} onChange={(e) => setResearchKeywords(e.target.value)} placeholder="Expertise keywords" className="border border-gray-400 p-2.5 text-sm text-black" />
+                <input value={orcid} onChange={(e) => setOrcid(e.target.value)} placeholder="ORCID (optional)" className="border border-gray-400 p-2.5 text-sm text-black" />
+              </div>
+              <input type="number" min="0" max="80" value={yearsExperience} onChange={(e) => setYearsExperience(e.target.value)} placeholder="Years of reviewing/research experience (optional)" className="w-full border border-gray-400 p-2.5 text-sm text-black" />
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-700 mb-2">Select your expertise topics *</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {topics.map((topic) => {
+                    const selected = expertiseTopicIds.includes(Number(topic.topic_id));
+                    return <button type="button" key={topic.topic_id} onClick={() => setExpertiseTopicIds(selected ? expertiseTopicIds.filter((id) => id !== Number(topic.topic_id)) : [...expertiseTopicIds, Number(topic.topic_id)])} className={`px-2 py-1 text-[11px] border ${selected ? 'bg-black text-white border-black' : 'bg-white border-gray-300 text-gray-700'}`}>{topic.topic_name}</button>;
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div>

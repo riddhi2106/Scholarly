@@ -38,7 +38,11 @@ export async function GET(
             'author_order', pa.author_order,
             'is_corresponding', pa.is_corresponding
           )) FILTER (WHERE pe.person_id IS NOT NULL), '[]'::json
-        ) AS authors
+        ) AS authors,
+        (
+          SELECT jsonb_build_object('file_id', pf.file_id, 'file_name', pf.original_file_name, 'file_size_bytes', pf.file_size_bytes, 'uploaded_at', pf.uploaded_at)
+          FROM PAPER_FILES pf WHERE pf.paper_id = p.paper_id
+        ) AS manuscript
       FROM PAPERS p
       JOIN CONFERENCES c ON p.conference_id = c.conference_id
       JOIN PEOPLE creator ON p.created_by_person_id = creator.person_id
@@ -86,7 +90,7 @@ export async function DELETE(
     }
 
     const paper = check.rows[0];
-    if (Number(paper.created_by_person_id) !== session.personId && session.role !== 'admin') {
+    if (Number(paper.created_by_person_id) !== session.personId && session.role !== 'admin' && session.role !== 'chair') {
       return NextResponse.json({ error: 'Only the submitter can withdraw this paper.' }, { status: 403 });
     }
 
